@@ -3,16 +3,18 @@ import { TextRouter } from "./textProviders";
 import { KeyManager } from "./keyManager";
 import { ContinuityDiagnostics } from "./diagnostics";
 import { GrammarDiagnostics } from "./grammarDiagnostics";
-import { generatePacked, activeText, selection } from "../commands";
+import { continueScene, generatePacked, activeText, selection } from "../commands";
 import { loadPrompt } from "./prompts";
 import { isUnrestrictedOnly } from "./unrestrictedMode";
 import { currentDraftRel, loadContract, contractPrompt } from "./contracts";
 import {
+  canInsertPaletteContinue,
   continueUserPrompt,
   formatAuditMarkdown,
   formatContinueMarkdown,
   formatContractMarkdown,
   missingContractMarkdown,
+  openDraftContinueHint,
   openDraftContractHint,
 } from "./novelChatLogic";
 
@@ -85,7 +87,13 @@ export function registerNovelPaletteCommands(
     vscode.commands.registerCommand(
       "novelStudio.novelContinue",
       wrap(async () => {
+        const ed = vscode.window.activeTextEditor;
+        if (canInsertPaletteContinue(ed?.document.languageId, currentDraftRel())) {
+          await continueScene(deps.text, deps.keys, deps.diagnostics);
+          return;
+        }
         await showNovelMarkdown(await runNovelContinue(deps));
+        vscode.window.showWarningMessage(openDraftContinueHint());
       }),
     ),
     vscode.commands.registerCommand(

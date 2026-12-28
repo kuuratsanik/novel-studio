@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.1.2 — @novel Continue inserts into the open draft
+
+- **`@novel Continue` writes**: Command Palette `Novel Studio: @novel Continue` shares Continue Scene insertion (stream or cursor insert) when a markdown `drafts/*.md` editor is active. Chat `/continue` stays chat-native. If no draft is open, the palette still shows a markdown preview and a hint to open a chapter.
+- **Continue Scene** fails before generating when no Markdown editor is open, instead of generating and then throwing.
+- Unrestricted mode stays local-only. Palette Continue still works when `vscode.chat` is missing.
+- README/PUBLISH install paths point at `novel-studio-3.1.2.vsix`.
+
 ## 3.1.1 — @novel palette fallbacks and 3.1 follow-up fixes
 
 - **`@novel` palette fallbacks**: `Novel Studio: @novel Continue`, `@novel Audit`, and `@novel Contract` share the chat participant handlers when `vscode.chat` is missing. Unrestricted mode stays local-only.

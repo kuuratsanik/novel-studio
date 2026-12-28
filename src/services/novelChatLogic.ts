@@ -10,6 +10,27 @@ export function continueUserPrompt(requestPrompt: string, selected: string, acti
   return requestPrompt.trim() || selected || active.slice(-1800) || "Continue the scene.";
 }
 
+/** Same default as Novel Studio: Continue Scene (selection, then draft tail). */
+export function continueScenePrompt(selected: string, active: string): string {
+  return selected || active.slice(-1800) || "Open the next beat.";
+}
+
+/** Palette @novel Continue inserts only when a markdown drafts/*.md editor is active. */
+export function canInsertPaletteContinue(
+  languageId: string | undefined,
+  draftRel: string | undefined,
+): boolean {
+  return languageId === "markdown" && !!draftRel && draftRel.startsWith("drafts/") && draftRel.endsWith(".md");
+}
+
+export function openDraftContinueHint(): string {
+  return "Open a drafts/*.md chapter to insert the continuation. Showing a preview instead.";
+}
+
+export function continueSceneNeedsEditorHint(): string {
+  return "Open a Markdown file first.";
+}
+
 export function formatContinueMarkdown(out: string, unrestricted: boolean): string {
   const prefix = unrestricted ? "_Unrestricted mode: local provider only._\n\n" : "";
   return prefix + (out || "No continuation returned.");

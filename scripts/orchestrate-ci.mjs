@@ -74,7 +74,7 @@ check("demo-novel wiki audit", () => {
 
 check("package version", () => {
   const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-  if (pkg.version !== "3.1.1") throw new Error(`expected 3.1.1, got ${pkg.version}`);
+  if (pkg.version !== "3.1.2") throw new Error(`expected 3.1.2, got ${pkg.version}`);
 });
 
 if (failed) {

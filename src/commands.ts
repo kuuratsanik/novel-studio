@@ -19,6 +19,7 @@ import { ensureSceneContract } from "./services/autoContract";
 import { beginGeneration, cancelGeneration, endGeneration, isGenerating } from "./services/generationQueue";
 import { isUnrestrictedOnly, applyUnrestrictedPreset, blockCloud } from "./services/unrestrictedMode";
 import { speakLocal } from "./services/localTts";
+import { continueSceneNeedsEditorHint, continueScenePrompt } from "./services/novelChatLogic";
 
 export function selection(): string {
   const ed = vscode.window.activeTextEditor;
@@ -184,17 +185,22 @@ export async function generatePacked(
   }
 }
 
-export async function continueScene(text: TextRouter, keys: KeyManager, diagnostics?: import("./services/diagnostics").ContinuityDiagnostics) {
-  const { currentDraftRel } = await import("./services/contracts");
-  const rel = currentDraftRel();
-  if (rel) await ensureSceneContract(rel);
-  const sys = await loadPrompt("continue");
-  const prompt = selection() || activeText().slice(-1800) || "Open the next beat.";
-
+/**
+ * Shared Continue Scene insertion: stream into the active editor, or insert after generate.
+ * Palette @novel Continue calls this via continueScene so the write path cannot drift.
+ */
+export async function insertContinuationAtCursor(
+  text: TextRouter,
+  keys: KeyManager,
+  diagnostics?: import("./services/diagnostics").ContinuityDiagnostics,
+): Promise<string> {
   const ed = vscode.window.activeTextEditor;
+  if (!ed) throw new Error(continueSceneNeedsEditorHint());
+  const sys = await loadPrompt("continue");
+  const prompt = continueScenePrompt(selection(), activeText());
   const streamOn = vscode.workspace.getConfiguration("novelStudio").get<boolean>("streamGeneration") ?? true;
   let out: string;
-  if (streamOn && ed) {
+  if (streamOn) {
     const { StreamInserter } = await import("./services/streamInserter");
     const sink = new StreamInserter(ed);
     await sink.begin();
@@ -211,6 +217,15 @@ export async function continueScene(text: TextRouter, keys: KeyManager, diagnost
   if (msg && !msg.startsWith("No state") && !auto.autoApplyStatePatches) {
     vscode.window.showInformationMessage(msg);
   }
+  return out;
+}
+
+export async function continueScene(text: TextRouter, keys: KeyManager, diagnostics?: import("./services/diagnostics").ContinuityDiagnostics) {
+  if (!vscode.window.activeTextEditor) throw new Error(continueSceneNeedsEditorHint());
+  const { currentDraftRel } = await import("./services/contracts");
+  const rel = currentDraftRel();
+  if (rel) await ensureSceneContract(rel);
+  await insertContinuationAtCursor(text, keys, diagnostics);
 }
 
 export async function expandSelection(text: TextRouter, keys: KeyManager) {

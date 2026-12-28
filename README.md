@@ -10,7 +10,7 @@ Repo: https://github.com/kuuratsanik/novel-studio
 
 **Fastest — no compile.** Use the packaged VSIX:
 
-1. Download `novel-studio-3.1.1.vsix` from the Novel Studio web desk **Export** tab (or from GitHub Actions **Package** artifacts after a main-branch run).
+1. Download `novel-studio-3.1.2.vsix` from the Novel Studio web desk **Export** tab (or from GitHub Actions **Package** artifacts after a main-branch run).
 2. In VS Code press `Ctrl+Shift+P` → **Extensions: Install from VSIX…** → pick that file.
 3. Reload the window when asked.
 4. Click the Novel Studio book icon in the Activity Bar.
@@ -48,7 +48,7 @@ v2.2 adds **unrestricted-only mode** (local Ollama + Piper/espeak TTS, no cloud)
 
 **v3.0 — 2026–2027 Absolute Maximum Limits** completes the local loop: deep multi-pass scene pipeline, RAG-aware inline completions, LanguageTool diagnostics, Graph + Prompts Hub tabs, publish pack v3, audiobook batch, workspace archive, session streak analytics, and the **Maximum** orchestrator profile. Apply via Autopilot → **2026–2027 Maximum Limits preset**. v3.0 keeps the 2.2.x audit-all, grammar diagnostics, and wiki definition-vs-mention fixes.
 
-**v3.1 — January completeness** chunks audiobook TTS instead of truncating chapters, persists deep pipeline revisions, appends comments, splits DOCX imports on Heading1, exports LoRA v2 chapter pairs, and adds `@novel` chat plus a Timeline tree. v3.1.1 adds Command Palette fallbacks for `@novel` Continue / Audit / Contract when chat is unavailable.
+**v3.1 — January completeness** chunks audiobook TTS instead of truncating chapters, persists deep pipeline revisions, appends comments, splits DOCX imports on Heading1, exports LoRA v2 chapter pairs, and adds `@novel` chat plus a Timeline tree. v3.1.1 adds Command Palette fallbacks for `@novel` Continue / Audit / Contract when chat is unavailable. v3.1.2 makes palette `@novel Continue` insert into the open draft, same as Continue Scene.
 
 ```bash
 ollama pull qwen2.5:7b-instruct
@@ -78,7 +78,7 @@ cd novel-studio
 npm install
 npm run compile
 npx @vscode/vsce package --allow-missing-repository
-code --install-extension novel-studio-3.1.1.vsix
+code --install-extension novel-studio-3.1.2.vsix
 ```
 
 ## Marketplace

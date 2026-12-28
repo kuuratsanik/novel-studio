@@ -13,12 +13,16 @@ import { buildLoraPairs } from "../services/loraPairs";
 import { chunkProse, TTS_CHUNK_CHARS } from "../services/ttsChunk";
 import { audiobookAudioCell, chapterAudioFields } from "../services/audiobookManifest";
 import {
+  canInsertPaletteContinue,
+  continueSceneNeedsEditorHint,
+  continueScenePrompt,
   continueUserPrompt,
   formatAuditMarkdown,
   formatContinueMarkdown,
   formatContractMarkdown,
   missingContractMarkdown,
   NOVEL_PALETTE_COMMANDS,
+  openDraftContinueHint,
 } from "../services/novelChatLogic";
 import { shouldWriteSeedContract } from "../services/contractSeed";
 import {
@@ -141,6 +145,15 @@ export function runPureTests(): void {
   assert(continueUserPrompt("", "sel", "active") === "sel", "selection fallback");
   assert(continueUserPrompt("", "", "abcdefghij").endsWith("abcdefghij"), "active tail fallback");
   assert(continueUserPrompt("", "", "") === "Continue the scene.", "default continue prompt");
+  assert(continueScenePrompt("sel", "active") === "sel", "continue-scene selection wins");
+  assert(continueScenePrompt("", "abcdefghij").endsWith("abcdefghij"), "continue-scene active tail");
+  assert(continueScenePrompt("", "") === "Open the next beat.", "continue-scene default prompt");
+  assert(canInsertPaletteContinue("markdown", "drafts/ch01.md") === true, "palette continue inserts into draft");
+  assert(canInsertPaletteContinue("markdown", undefined) === false, "palette continue needs open draft");
+  assert(canInsertPaletteContinue("plaintext", "drafts/ch01.md") === false, "palette continue needs markdown");
+  assert(canInsertPaletteContinue("markdown", "codex/characters.md") === false, "palette continue skips non-draft markdown");
+  assert(openDraftContinueHint().includes("drafts/*.md"), "palette continue missing-draft hint");
+  assert(continueSceneNeedsEditorHint().includes("Markdown"), "continue scene missing-editor hint");
   assert(formatContinueMarkdown("Hello.", true).includes("Unrestricted mode"), "unrestricted continue note");
   assert(formatContinueMarkdown("", false) === "No continuation returned.", "empty continue");
   assert(formatContractMarkdown("Goal: x").includes("Goal: x"), "contract markdown");
