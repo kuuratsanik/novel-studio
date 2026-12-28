@@ -25,4 +25,10 @@ export class StreamInserter {
     await this.editor.edit((b) => b.insert(tail, "\n\n"));
     return this.buffer.trim();
   }
+
+  async replace(text: string): Promise<void> {
+    const end = this.editor.document.positionAt(this.editor.document.offsetAt(this.start) + this.buffer.length);
+    await this.editor.edit((b) => b.replace(new vscode.Range(this.start, end), text));
+    this.buffer = text;
+  }
 }

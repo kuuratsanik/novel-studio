@@ -2,7 +2,7 @@
   "name": "novel-studio",
   "displayName": "Novel Studio",
   "description": "Write novels in VS Code: multi-engine generation, series bible, scene contracts, continuity audit, and manuscript compile.",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "publisher": "kuuratsanik",
   "license": "MIT",
   "galleryBanner": {
@@ -22,7 +22,7 @@
     "vscode": "^1.85.0"
   },
   "categories": ["Other", "Education"],
-  "activationEvents": ["onView:novelStudio.sidebar", "onLanguage:markdown"],
+  "activationEvents": ["onView:novelStudio.sidebar", "onView:novelStudio.timeline", "onLanguage:markdown", "onChatParticipant:novelStudio.novel"],
   "main": "./out/extension.js",
   "contributes": {
     "viewsContainers": {
@@ -40,9 +40,27 @@
           "type": "webview",
           "id": "novelStudio.sidebar",
           "name": "Studio Hub"
+        },
+        {
+          "id": "novelStudio.timeline",
+          "name": "Timeline"
         }
       ]
     },
+    "chatParticipants": [
+      {
+        "id": "novelStudio.novel",
+        "name": "novel",
+        "fullName": "Novel Studio",
+        "description": "Continue scenes, audit drafts, and inspect scene contracts. Local models only in unrestricted mode.",
+        "isSticky": true,
+        "commands": [
+          { "name": "continue", "description": "Continue the open scene" },
+          { "name": "audit", "description": "Audit all drafts" },
+          { "name": "contract", "description": "Show the open chapter contract" }
+        ]
+      }
+    ],
     "configuration": {
       "title": "Novel Studio",
       "properties": {
@@ -324,6 +342,8 @@
       { "command": "novelStudio.grammarLint", "title": "Novel Studio: Grammar & Style Lint" },
       { "command": "novelStudio.exportTypst", "title": "Novel Studio: Export Typst Manuscript" },
       { "command": "novelStudio.chapterTimeline", "title": "Novel Studio: Chapter Timeline" },
+      { "command": "novelStudio.refreshTimeline", "title": "Novel Studio: Refresh Timeline" },
+      { "command": "novelStudio.openTimelineChapter", "title": "Novel Studio: Open Timeline Chapter" },
       { "command": "novelStudio.applyMaximumLimitsPreset", "title": "Novel Studio: Apply 2026–2027 Maximum Limits Preset" },
       { "command": "novelStudio.graphExplorer", "title": "Novel Studio: Manuscript Graph Explorer" }
     ]

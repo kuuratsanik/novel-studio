@@ -21,6 +21,8 @@ import {
   shouldOrchestrateOnSave,
 } from "./services/orchestrator";
 import { NovelInlineCompletionProvider } from "./services/inlineCompletions";
+import { ChapterTimelineProvider, openChapterRel } from "./services/chapterTimeline";
+import { registerNovelChatParticipant } from "./services/novelChat";
 
 function debounce<T extends (...args: unknown[]) => void>(fn: T, ms: number): T {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -43,6 +45,7 @@ export function activate(context: vscode.ExtensionContext) {
   const audio = new AudioService(keyManager);
   const lenses = new HeadingCodeLens();
   const status = new StudioStatusBar(keyManager);
+  const timeline = new ChapterTimelineProvider();
 
   const wrap = (fn: () => Promise<void>) => async () => {
     try {
@@ -74,6 +77,7 @@ export function activate(context: vscode.ExtensionContext) {
     grammarDiagnostics.disposable,
     status.disposable,
     vscode.window.registerWebviewViewProvider(NovelStudioProvider.viewType, provider),
+    vscode.window.registerTreeDataProvider("novelStudio.timeline", timeline),
     vscode.languages.registerCodeLensProvider({ language: "markdown" }, lenses),
     vscode.languages.registerCompletionItemProvider({ language: "markdown" }, new WikiLinkCompletionProvider(), "[", "[["),
     vscode.languages.registerHoverProvider({ language: "markdown" }, new WikiLinkHoverProvider()),
@@ -155,6 +159,16 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand("novelStudio.grammarLint", wrap(() => cmds.grammarLintCmd())),
     vscode.commands.registerCommand("novelStudio.exportTypst", wrap(() => cmds.exportTypstCmd())),
     vscode.commands.registerCommand("novelStudio.chapterTimeline", wrap(() => cmds.chapterTimelineCmd())),
+    vscode.commands.registerCommand("novelStudio.refreshTimeline", wrap(async () => {
+      timeline.refresh();
+    })),
+    vscode.commands.registerCommand("novelStudio.openTimelineChapter", async (rel?: string) => {
+      try {
+        if (rel) await openChapterRel(String(rel));
+      } catch (err) {
+        vscode.window.showErrorMessage(err instanceof Error ? err.message : String(err));
+      }
+    }),
     vscode.commands.registerCommand("novelStudio.applyMaximumLimitsPreset", wrap(() => cmds.applyMaximumLimitsPresetCmd())),
     vscode.commands.registerCommand("novelStudio.graphExplorer", wrap(() => cmds.graphExplorerCmd())),
     vscode.commands.registerCommand("novelStudio.revisionMode", wrap(() => cmds.revisionPass(text, keyManager))),
@@ -186,6 +200,7 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.workspace.onDidSaveTextDocument((doc) => {
       if (doc.languageId === "markdown") {
         invalidateMarkdownCache();
+        timeline.refresh();
         void auditIfAutomatic();
         scheduleEmbeddingRebuild(doc);
         orchestrateOnSave();
@@ -207,7 +222,18 @@ export function activate(context: vscode.ExtensionContext) {
       provider.refreshOrchestrator();
     }
     await status.refresh();
+    timeline.refresh();
   })();
+
+  const chatReady = registerNovelChatParticipant(context, {
+    text,
+    keys: keyManager,
+    diagnostics,
+    grammar: grammarDiagnostics,
+  });
+  if (!chatReady) {
+    // vscode.chat is unavailable on this host; slash commands stay on the palette.
+  }
 }
 
 export function deactivate() {}

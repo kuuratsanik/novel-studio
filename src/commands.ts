@@ -123,14 +123,14 @@ export async function narrateWithFallback(audio: AudioService, src: string): Pro
   const cfg = vscode.workspace.getConfiguration("novelStudio");
   const localFirst = cfg.get<boolean>("localTtsFirst") ?? true;
   if (localFirst || isUnrestrictedOnly()) {
-    const rel = await speakLocal(src.slice(0, 4000));
+    const rel = await speakLocal(src);
     if (rel) return rel;
     if (isUnrestrictedOnly()) {
       throw new Error("Local TTS unavailable. Install piper, espeak, or pico2wave.");
     }
   }
   blockCloud();
-  return audio.speak(src.slice(0, 4000), "openai");
+  return audio.speak(src, "openai");
 }
 
 export async function generatePacked(

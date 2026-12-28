@@ -23,6 +23,11 @@ export async function listChapters(): Promise<ChapterEntry[]> {
     .sort((a, b) => a.order - b.order);
 }
 
+export async function openChapterRel(rel: string): Promise<void> {
+  const doc = await vscode.workspace.openTextDocument(uriFor(rel));
+  await vscode.window.showTextDocument(doc);
+}
+
 export async function openChapterTimeline(): Promise<void> {
   const chapters = await listChapters();
   if (!chapters.length) {
@@ -38,6 +43,40 @@ export async function openChapterTimeline(): Promise<void> {
     { title: "Chapter timeline", matchOnDescription: true },
   );
   if (!pick?.detail) return;
-  const doc = await vscode.workspace.openTextDocument(uriFor(pick.detail));
-  await vscode.window.showTextDocument(doc);
+  await openChapterRel(pick.detail);
+}
+
+export class ChapterTimelineProvider implements vscode.TreeDataProvider<ChapterEntry> {
+  private readonly _onDidChange = new vscode.EventEmitter<ChapterEntry | undefined>();
+  readonly onDidChangeTreeData = this._onDidChange.event;
+
+  refresh(): void {
+    this._onDidChange.fire(undefined);
+  }
+
+  getTreeItem(el: ChapterEntry): vscode.TreeItem {
+    const item = new vscode.TreeItem(el.title, vscode.TreeItemCollapsibleState.None);
+    item.description = `${el.words} words`;
+    item.tooltip = el.rel;
+    item.command = {
+      command: "novelStudio.openTimelineChapter",
+      title: "Open chapter",
+      arguments: [el.rel],
+    };
+    try {
+      item.resourceUri = uriFor(el.rel);
+    } catch {
+      // workspace may be closed
+    }
+    return item;
+  }
+
+  async getChildren(el?: ChapterEntry): Promise<ChapterEntry[]> {
+    if (el) return [];
+    try {
+      return await listChapters();
+    } catch {
+      return [];
+    }
+  }
 }

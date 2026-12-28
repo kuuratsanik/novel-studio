@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.1.0 — January completeness
+
+- **Chunked audiobook TTS**: chapters split into ~3500-character windows; WAV concatenated with ffmpeg or sox when present, otherwise per-chunk files listed in the manifest. Chapters are no longer truncated at 4000 characters.
+- **Deep pipeline persist**: editor/continuity revisions replace the streamed insertion in the open draft.
+- **Comments append** to `compile/comments.md` instead of overwrite.
+- **DOCX import** splits Word Heading1 chapters into `drafts/chXX.md` with YAML `order`/`status: draft` and seeds empty contracts.
+- **LoRA v2**: one JSONL row per chapter (contract goal → previous tail → chapter) plus `gold/` pairs.
+- **`@novel` chat participant** with `/continue`, `/audit`, and `/contract` (local provider when unrestricted).
+- **Timeline tree** in the Novel Studio activity bar with word counts; click opens the draft.
+- CodeLens on chapter headings adds **Write Scene** and **Audit All**.
+- README/PUBLISH install paths point at `novel-studio-3.1.0.vsix`.
+
 ## 3.0.0 — 2026–2027 Absolute Maximum Limits
 
 ### Phase 5 — Complete the local loop

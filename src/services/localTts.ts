@@ -53,7 +53,7 @@ async function speakPiper(text: string, abs: string): Promise<boolean> {
 }
 
 export async function speakLocal(text: string, slug = "narration"): Promise<string | undefined> {
-  const safe = text.slice(0, 4000).replace(/[^\w\s.,!?'"-]/g, " ");
+  const safe = text.replace(/[^\w\s.,!?'"-]/g, " ");
   if (!safe.trim()) return undefined;
   const rel = `assets/audio/${slug}-${Date.now()}.wav`;
   const abs = path.join(workspaceRoot(), rel);

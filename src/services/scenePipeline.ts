@@ -31,15 +31,17 @@ export async function runScenePipeline(
   const streamOn = vscode.workspace.getConfiguration("novelStudio").get<boolean>("streamGeneration") ?? true;
 
   let out: string;
+  let sink: StreamInserter | undefined;
   if (streamOn && ed) {
-    const sink = new StreamInserter(ed);
+    sink = new StreamInserter(ed);
     await sink.begin();
-    out = await generatePacked(text, keys, prompt, sys, (chunk) => void sink.push(chunk), deep ? "deep" : "writer");
+    out = await generatePacked(text, keys, prompt, sys, (chunk) => void sink!.push(chunk), deep ? "deep" : "writer");
     out = await sink.finish();
   } else {
     out = await generatePacked(text, keys, prompt, sys, undefined, deep ? "deep" : "writer");
   }
 
+  const streamed = out;
   if (deep) {
     const editorSys = "You are a line editor. Tighten prose, fix awkward phrasing, preserve plot and names. Output only the revised prose.";
     out = await generatePacked(text, keys, out, editorSys, undefined, "fast");
@@ -53,6 +55,16 @@ export async function runScenePipeline(
         out = await generatePacked(text, keys, fixPrompt, fixSys, undefined, "fast");
       }
     }
+
+    if (sink && out.trim() && out.trim() !== streamed.trim()) {
+      await sink.replace(out.trim());
+    } else if (!sink && ed && out.trim()) {
+      const pos = ed.selection.active;
+      await ed.edit((b) => b.insert(pos, `\n\n${out.trim()}\n\n`));
+    }
+  } else if (!sink && ed && out.trim()) {
+    const pos = ed.selection.active;
+    await ed.edit((b) => b.insert(pos, `\n\n${out.trim()}\n\n`));
   }
 
   await reviewAndApply(out);

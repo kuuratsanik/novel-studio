@@ -8,6 +8,9 @@ import { epubCss } from "../services/epubThemes";
 import { markdownToHtmlBlocks } from "../services/markdownHtml";
 import { voicePromptForSpeakers } from "../services/voicePrompt";
 import { findBrokenWikiLinksInFiles, wikiDefinitionsFromFiles } from "../services/wikiUtil";
+import { splitDocxByHeadings, chapterDraftMarkdown } from "../services/docxHeadings";
+import { buildLoraPairs } from "../services/loraPairs";
+import { chunkProse, TTS_CHUNK_CHARS } from "../services/ttsChunk";
 
 function assert(cond: unknown, msg: string) {
   if (!cond) throw new Error(msg);
@@ -67,6 +70,50 @@ export function runPureTests(): void {
   const broken = findBrokenWikiLinksInFiles(wikiFiles);
   assert(broken.some((b) => b.link === "Ghost"), "Ghost is broken");
   assert(!broken.some((b) => b.link === "Iskra"), "Iskra is defined");
+
+  const xml = [
+    `<w:document><w:body>`,
+    `<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Harbor</w:t></w:r></w:p>`,
+    `<w:p><w:r><w:t>Iskra waited on the dock.</w:t></w:r></w:p>`,
+    `<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Warehouse</w:t></w:r></w:p>`,
+    `<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>Night</w:t></w:r></w:p>`,
+    `<w:p><w:r><w:t>The packet was gone.</w:t></w:r></w:p>`,
+    `</w:body></w:document>`,
+  ].join("");
+  const chapters = splitDocxByHeadings(xml);
+  assert(chapters.length === 2, "docx two Heading1 chapters");
+  assert(chapters[0].title === "Harbor", "docx first title");
+  assert(chapters[0].body.includes("Iskra waited"), "docx first body");
+  assert(chapters[1].title === "Warehouse", "docx second title");
+  assert(chapters[1].body.includes("## Night"), "docx heading2 becomes markdown");
+  const draft = chapterDraftMarkdown(1, chapters[0].title, chapters[0].body);
+  assert(draft.includes("order: 1"), "docx frontmatter order");
+  assert(draft.includes("status: draft"), "docx frontmatter status");
+
+  const pairs = buildLoraPairs(
+    [
+      { rel: "drafts/ch01.md", text: "---\norder: 1\n---\n\nFirst chapter tail sentence.", goal: "Deliver the packet" },
+      { rel: "drafts/ch02.md", text: "---\norder: 2\n---\n\nSecond chapter continues.", goal: "Find the warehouse" },
+    ],
+    [{ rel: "gold/scene.md", text: "Gold finished scene.", goal: "Keep the gold voice" }],
+  );
+  assert(pairs.length === 3, "lora draft + gold pairs");
+  assert(pairs[0].instruction === "Deliver the packet", "lora ch1 instruction");
+  assert(pairs[0].input === "", "lora ch1 empty input");
+  assert(pairs[0].output.includes("First chapter"), "lora ch1 output");
+  assert(pairs[1].instruction === "Find the warehouse", "lora ch2 instruction");
+  assert(pairs[1].input.includes("First chapter"), "lora ch2 previous tail");
+  assert(pairs[1].output.includes("Second chapter"), "lora ch2 output");
+  assert(pairs[2].output.includes("Gold finished"), "lora gold pair");
+
+  const long = Array.from({ length: 40 }, (_, i) => `Paragraph ${i} ${"word ".repeat(40)}ends.`).join("\n\n");
+  assert(long.length > 4000, "fixture longer than old 4000 truncate");
+  const chunks = chunkProse(long, TTS_CHUNK_CHARS);
+  assert(chunks.length > 1, "tts splits long prose");
+  assert(chunks.every((c) => c.length <= TTS_CHUNK_CHARS), "tts windows stay near 3500");
+  assert(chunks.join(" ").replace(/\s+/g, " ").includes("Paragraph 39"), "tts keeps remainder");
+  const rebuilt = chunks.join("\n\n");
+  assert(rebuilt.includes("Paragraph 0") && rebuilt.includes("Paragraph 39"), "tts no dropped paragraphs");
 }
 
 if (require.main === module) {
