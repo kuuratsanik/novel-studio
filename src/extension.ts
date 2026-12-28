@@ -118,6 +118,7 @@ export function activate(context: vscode.ExtensionContext) {
           { label: "save", description: "Graph, links, analytics, audit" },
           { label: "full", description: "All maintenance tasks" },
           { label: "publish", description: "Compile + HTML + PDF + EPUB + KDP zip" },
+          { label: "maximum", description: "2026–2027 absolute maximum: all tasks + archive + audiobook" },
         ],
         { title: "Orchestrator profile" },
       );
@@ -154,6 +155,8 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand("novelStudio.grammarLint", wrap(() => cmds.grammarLintCmd())),
     vscode.commands.registerCommand("novelStudio.exportTypst", wrap(() => cmds.exportTypstCmd())),
     vscode.commands.registerCommand("novelStudio.chapterTimeline", wrap(() => cmds.chapterTimelineCmd())),
+    vscode.commands.registerCommand("novelStudio.applyMaximumLimitsPreset", wrap(() => cmds.applyMaximumLimitsPresetCmd())),
+    vscode.commands.registerCommand("novelStudio.graphExplorer", wrap(() => cmds.graphExplorerCmd())),
     vscode.commands.registerCommand("novelStudio.revisionMode", wrap(() => cmds.revisionPass(text, keyManager))),
     vscode.commands.registerCommand("novelStudio.seedState", wrap(() => cmds.seedState())),
     vscode.commands.registerCommand("novelStudio.seedContract", wrap(() => cmds.seedContractCmd())),

@@ -12,4 +12,6 @@ export async function run(): Promise<void> {
   assert.ok(commands.includes("novelStudio.exportEpub"), "exportEpub command registered");
   assert.ok(commands.includes("novelStudio.auditAll"), "auditAll command registered");
   assert.ok(commands.includes("novelStudio.auditContinuity"), "auditContinuity command registered");
+  assert.ok(commands.includes("novelStudio.applyMaximumLimitsPreset"), "applyMaximumLimitsPreset command registered");
+  assert.ok(commands.includes("novelStudio.graphExplorer"), "graphExplorer command registered");
 }

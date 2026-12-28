@@ -74,7 +74,7 @@ check("demo-novel wiki audit", () => {
 
 check("package version", () => {
   const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-  if (!pkg.version?.match(/^\d+\.\d+\.\d+$/)) throw new Error(`bad version ${pkg.version}`);
+  if (pkg.version !== "3.0.0") throw new Error(`expected 3.0.0, got ${pkg.version}`);
 });
 
 if (failed) {
