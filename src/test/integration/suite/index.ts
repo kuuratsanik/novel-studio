@@ -103,6 +103,9 @@ export async function run(): Promise<void> {
   assert.ok(commands.includes("novelStudio.importDocx"), "importDocx command registered");
   assert.ok(commands.includes("novelStudio.exportLora"), "exportLora command registered");
   assert.ok(commands.includes("novelStudio.audiobookBatch"), "audiobookBatch command registered");
+  assert.ok(commands.includes("novelStudio.novelContinue"), "novelContinue palette command registered");
+  assert.ok(commands.includes("novelStudio.novelAudit"), "novelAudit palette command registered");
+  assert.ok(commands.includes("novelStudio.novelContract"), "novelContract palette command registered");
 
   const root = ext!.extensionPath;
   auditDemoNovel(root);
@@ -110,6 +113,9 @@ export async function run(): Promise<void> {
   const demoRoot = demoNovelWorkspace();
   try {
     await auditAllDemoNovel(demoRoot);
+    await vscode.commands.executeCommand("novelStudio.openTimelineChapter", "drafts/ch01.md");
+    const opened = vscode.window.activeTextEditor?.document.uri.fsPath || "";
+    assert.ok(opened.replace(/\\/g, "/").endsWith("drafts/ch01.md"), "timeline click opens drafts/ch01.md");
   } finally {
     cleanupCompile(demoRoot);
   }

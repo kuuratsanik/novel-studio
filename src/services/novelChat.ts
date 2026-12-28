@@ -7,8 +7,23 @@ import { generatePacked, activeText, selection } from "../commands";
 import { loadPrompt } from "./prompts";
 import { isUnrestrictedOnly } from "./unrestrictedMode";
 import { currentDraftRel, loadContract, contractPrompt } from "./contracts";
+import {
+  continueUserPrompt,
+  formatAuditMarkdown,
+  formatContinueMarkdown,
+  formatContractMarkdown,
+  missingContractMarkdown,
+  openDraftContractHint,
+} from "./novelChatLogic";
 
 export const NOVEL_CHAT_ID = "novelStudio.novel";
+
+export interface NovelChatDeps {
+  text: TextRouter;
+  keys: KeyManager;
+  diagnostics: ContinuityDiagnostics;
+  grammar: GrammarDiagnostics;
+}
 
 type ChatApi = {
   createChatParticipant?: (
@@ -26,14 +41,74 @@ function chatApi(): ChatApi | undefined {
   return (vscode as unknown as { chat?: ChatApi }).chat;
 }
 
+export async function runNovelContinue(deps: NovelChatDeps, requestPrompt = ""): Promise<string> {
+  const sys = await loadPrompt("continue");
+  const prompt = continueUserPrompt(requestPrompt, selection(), activeText());
+  const out = await generatePacked(deps.text, deps.keys, prompt, sys, undefined, "writer");
+  return formatContinueMarkdown(out, isUnrestrictedOnly());
+}
+
+export async function runNovelAudit(deps: NovelChatDeps): Promise<string> {
+  const { writeAuditAllReport } = await import("./auditAll");
+  const summary = await writeAuditAllReport();
+  await deps.diagnostics.runOnAllDrafts();
+  await deps.grammar.runOnAllDrafts();
+  return formatAuditMarkdown(summary);
+}
+
+export async function runNovelContract(): Promise<string> {
+  const rel = currentDraftRel();
+  if (!rel) return openDraftContractHint();
+  const loaded = await loadContract(rel);
+  if (!loaded) return missingContractMarkdown(rel);
+  return formatContractMarkdown(contractPrompt(loaded.contract));
+}
+
+async function showNovelMarkdown(markdown: string): Promise<void> {
+  const doc = await vscode.workspace.openTextDocument({ content: markdown, language: "markdown" });
+  await vscode.window.showTextDocument(doc, { preview: true });
+}
+
+export function registerNovelPaletteCommands(
+  context: vscode.ExtensionContext,
+  deps: NovelChatDeps,
+): void {
+  const wrap = (fn: () => Promise<void>) => async () => {
+    try {
+      await fn();
+    } catch (err) {
+      vscode.window.showErrorMessage(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand(
+      "novelStudio.novelContinue",
+      wrap(async () => {
+        await showNovelMarkdown(await runNovelContinue(deps));
+      }),
+    ),
+    vscode.commands.registerCommand(
+      "novelStudio.novelAudit",
+      wrap(async () => {
+        const summary = await runNovelAudit(deps);
+        const { openAuditAllReport } = await import("./auditAll");
+        await openAuditAllReport();
+        vscode.window.showInformationMessage(summary.replace(/`/g, ""));
+      }),
+    ),
+    vscode.commands.registerCommand(
+      "novelStudio.novelContract",
+      wrap(async () => {
+        await showNovelMarkdown(await runNovelContract());
+      }),
+    ),
+  );
+}
+
 export function registerNovelChatParticipant(
   context: vscode.ExtensionContext,
-  deps: {
-    text: TextRouter;
-    keys: KeyManager;
-    diagnostics: ContinuityDiagnostics;
-    grammar: GrammarDiagnostics;
-  },
+  deps: NovelChatDeps,
 ): boolean {
   const api = chatApi();
   if (!api?.createChatParticipant) return false;
@@ -43,37 +118,15 @@ export function registerNovelChatParticipant(
     const command = (request.command || "").replace(/^\//, "").toLowerCase();
     try {
       if (command === "continue") {
-        if (isUnrestrictedOnly()) {
-          response.markdown("_Unrestricted mode: local provider only._\n\n");
-        }
-        const sys = await loadPrompt("continue");
-        const prompt = request.prompt.trim() || selection() || activeText().slice(-1800) || "Continue the scene.";
-        const out = await generatePacked(deps.text, deps.keys, prompt, sys, undefined, "writer");
-        response.markdown(out || "No continuation returned.");
+        response.markdown(await runNovelContinue(deps, request.prompt));
         return;
       }
       if (command === "audit") {
-        const { writeAuditAllReport } = await import("./auditAll");
-        const summary = await writeAuditAllReport();
-        await deps.diagnostics.runOnAllDrafts();
-        await deps.grammar.runOnAllDrafts();
-        response.markdown(
-          `Audit all: ${summary.continuityFlags} continuity · ${summary.grammarFlags} grammar · ${summary.brokenLinks} broken links · ${summary.contractsReady}/${summary.chapters} contracts → \`${summary.reportPath}\``,
-        );
+        response.markdown(await runNovelAudit(deps));
         return;
       }
       if (command === "contract") {
-        const rel = currentDraftRel();
-        if (!rel) {
-          response.markdown("Open a `drafts/*.md` chapter to load its scene contract.");
-          return;
-        }
-        const loaded = await loadContract(rel);
-        if (!loaded) {
-          response.markdown(`No contract at \`${rel.replace(/^drafts\//, "drafts/contracts/").replace(/\.md$/, ".json")}\`. Seed one with **Novel Studio: Seed Scene Contract**.`);
-          return;
-        }
-        response.markdown("```\n" + contractPrompt(loaded.contract) + "\n```");
+        response.markdown(await runNovelContract());
         return;
       }
       response.markdown(

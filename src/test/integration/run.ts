@@ -2,10 +2,10 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { runTests } from "@vscode/test-electron";
+import { restoreDirectorySafe } from "./restoreFixture";
 
 function restoreDemoNovel(snapshot: string, demoNovel: string): void {
-  fs.rmSync(demoNovel, { recursive: true, force: true });
-  fs.cpSync(snapshot, demoNovel, { recursive: true });
+  restoreDirectorySafe(snapshot, demoNovel);
 }
 
 async function main(): Promise<void> {

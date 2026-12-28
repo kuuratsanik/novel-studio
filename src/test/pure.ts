@@ -11,6 +11,25 @@ import { findBrokenWikiLinksInFiles, wikiDefinitionsFromFiles } from "../service
 import { splitDocxByHeadings, chapterDraftMarkdown } from "../services/docxHeadings";
 import { buildLoraPairs } from "../services/loraPairs";
 import { chunkProse, TTS_CHUNK_CHARS } from "../services/ttsChunk";
+import { audiobookAudioCell, chapterAudioFields } from "../services/audiobookManifest";
+import {
+  continueUserPrompt,
+  formatAuditMarkdown,
+  formatContinueMarkdown,
+  formatContractMarkdown,
+  missingContractMarkdown,
+  NOVEL_PALETTE_COMMANDS,
+} from "../services/novelChatLogic";
+import { shouldWriteSeedContract } from "../services/contractSeed";
+import {
+  streamContentStartOffset,
+  streamReplaceEndOffset,
+  streamReplacementText,
+} from "../services/streamRange";
+import { restoreDirectorySafe } from "./integration/restoreFixture";
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
 
 function assert(cond: unknown, msg: string) {
   if (!cond) throw new Error(msg);
@@ -114,6 +133,64 @@ export function runPureTests(): void {
   assert(chunks.join(" ").replace(/\s+/g, " ").includes("Paragraph 39"), "tts keeps remainder");
   const rebuilt = chunks.join("\n\n");
   assert(rebuilt.includes("Paragraph 0") && rebuilt.includes("Paragraph 39"), "tts no dropped paragraphs");
+
+  assert(NOVEL_PALETTE_COMMANDS.includes("novelStudio.novelContinue"), "palette continue id");
+  assert(NOVEL_PALETTE_COMMANDS.includes("novelStudio.novelAudit"), "palette audit id");
+  assert(NOVEL_PALETTE_COMMANDS.includes("novelStudio.novelContract"), "palette contract id");
+  assert(continueUserPrompt("  more  ", "sel", "active") === "more", "chat prompt wins");
+  assert(continueUserPrompt("", "sel", "active") === "sel", "selection fallback");
+  assert(continueUserPrompt("", "", "abcdefghij").endsWith("abcdefghij"), "active tail fallback");
+  assert(continueUserPrompt("", "", "") === "Continue the scene.", "default continue prompt");
+  assert(formatContinueMarkdown("Hello.", true).includes("Unrestricted mode"), "unrestricted continue note");
+  assert(formatContinueMarkdown("", false) === "No continuation returned.", "empty continue");
+  assert(formatContractMarkdown("Goal: x").includes("Goal: x"), "contract markdown");
+  assert(
+    formatAuditMarkdown({
+      continuityFlags: 1,
+      grammarFlags: 2,
+      brokenLinks: 0,
+      contractsReady: 1,
+      chapters: 1,
+      reportPath: "compile/audit-all.md",
+    }).includes("compile/audit-all.md"),
+    "audit markdown path",
+  );
+  assert(missingContractMarkdown("drafts/ch01.md").includes("drafts/contracts/ch01.json"), "missing contract path");
+
+  const concatFail = chapterAudioFields(["a-p01.wav", "a-p02.wav"], undefined);
+  assert(concatFail.audio === "a-p01.wav", "concat fail keeps first playable file");
+  assert(concatFail.chunks?.length === 2, "concat fail lists every chunk");
+  assert(audiobookAudioCell(concatFail).includes("a-p02.wav"), "concat fail markdown lists later chunks");
+  const concatOk = chapterAudioFields(["a-p01.wav", "a-p02.wav"], "a.wav");
+  assert(concatOk.audio === "a.wav" && concatOk.chunks?.length === 2, "concat success keeps chunks");
+
+  assert(shouldWriteSeedContract(undefined) === true, "seed writes missing contract");
+  assert(shouldWriteSeedContract('{"goal":"keep"}') === false, "seed does not clobber existing contract");
+
+  assert(streamContentStartOffset(10) === 12, "stream start after pad");
+  assert(streamReplaceEndOffset(12, 5, false) === 17, "replace before finish covers buffer");
+  assert(streamReplaceEndOffset(12, 5, true) === 19, "replace after finish covers trailing pad");
+  assert(streamReplacementText("revised", true) === "revised\n\n", "replacement keeps trailing pad");
+
+  const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "novel-studio-restore-"));
+  const snap = path.join(fixtureRoot, "snap");
+  const dest = path.join(fixtureRoot, "demo-novel");
+  fs.mkdirSync(snap);
+  fs.writeFileSync(path.join(snap, "keep.txt"), "ok");
+  fs.mkdirSync(dest);
+  fs.writeFileSync(path.join(dest, "old.txt"), "old");
+  restoreDirectorySafe(snap, dest);
+  assert(fs.existsSync(path.join(dest, "keep.txt")), "safe restore copies snapshot");
+  assert(!fs.existsSync(path.join(dest, "old.txt")), "safe restore replaces dest");
+  let restoreFailed = false;
+  try {
+    restoreDirectorySafe(path.join(fixtureRoot, "missing-snap"), dest);
+  } catch {
+    restoreFailed = true;
+  }
+  assert(restoreFailed, "missing snapshot throws");
+  assert(fs.existsSync(path.join(dest, "keep.txt")), "failed restore leaves dest intact");
+  fs.rmSync(fixtureRoot, { recursive: true, force: true });
 }
 
 if (require.main === module) {

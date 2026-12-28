@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.1.1 — @novel palette fallbacks and 3.1 follow-up fixes
+
+- **`@novel` palette fallbacks**: `Novel Studio: @novel Continue`, `@novel Audit`, and `@novel Contract` share the chat participant handlers when `vscode.chat` is missing. Unrestricted mode stays local-only.
+- **Audiobook concat fallback**: if WAV/MP3 concat fails, the manifest and markdown keep every per-chunk file listed so narration is not reduced to chunk 1.
+- **Deep pipeline replace**: streamed insertion replace covers the trailing newlines `finish()` appends, including mid-line stream starts.
+- **DOCX import / seed contract**: existing scene contracts are left in place.
+- **Integration restore**: demo-novel fixture restore copies to a sibling first so a failed restore cannot delete `examples/demo-novel` without a replacement.
+- README/PUBLISH install paths point at `novel-studio-3.1.1.vsix`.
+
 ## 3.1.0 — January completeness
 
 - **Chunked audiobook TTS**: chapters split into ~3500-character windows; WAV concatenated with ffmpeg or sox when present, otherwise per-chunk files listed in the manifest. Chapters are no longer truncated at 4000 characters.

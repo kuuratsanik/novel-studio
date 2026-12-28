@@ -5,6 +5,7 @@ import { promisify } from "util";
 import { listChapters } from "./chapterTimeline";
 import { readWorkspaceFile, workspaceRoot, writeWorkspaceFile } from "./workspaceIo";
 import { chunkProse } from "./ttsChunk";
+import { audiobookAudioCell, audiobookOkCount, chapterAudioFields } from "./audiobookManifest";
 
 const execFileAsync = promisify(execFile);
 
@@ -93,19 +94,19 @@ export async function batchNarrateChapters(
         chunkAudio.push(await narrate(windows[i], chunkSlug));
       }
 
-      let audio = chunkAudio[0];
+      let concatenated: string | undefined;
       if (chunkAudio.length > 1) {
         const destRel = `assets/audio/${slug}.wav`;
-        const joined = await concatWav(chunkAudio, destRel);
-        audio = joined ? destRel : chunkAudio[0];
+        concatenated = (await concatWav(chunkAudio, destRel)) ? destRel : undefined;
       }
+      const fields = chapterAudioFields(chunkAudio, concatenated);
 
       entries.push({
         chapter: ch.rel,
         title: ch.title,
         words: ch.words,
-        audio,
-        chunks: chunkAudio.length > 1 ? chunkAudio : undefined,
+        audio: fields.audio,
+        chunks: fields.chunks,
       });
     } catch (err) {
       entries.push({
@@ -120,7 +121,7 @@ export async function batchNarrateChapters(
   const manifest = {
     built: new Date().toISOString(),
     chapters: entries,
-    ok: entries.filter((e) => e.audio).length,
+    ok: audiobookOkCount(entries),
     failed: entries.filter((e) => e.error).length,
   };
 
@@ -135,10 +136,7 @@ export async function batchNarrateChapters(
     `|---|---:|---|`,
   ];
   for (const e of entries) {
-    const audioCell = e.chunks?.length
-      ? `${e.audio || "—"} (${e.chunks.length} chunks: ${e.chunks.join(", ")})`
-      : e.audio || e.error || "—";
-    lines.push(`| ${e.title} | ${e.words} | ${audioCell} |`);
+    lines.push(`| ${e.title} | ${e.words} | ${audiobookAudioCell(e)} |`);
   }
   await writeWorkspaceFile("compile/audiobook-batch.md", lines.join("\n") + "\n");
 

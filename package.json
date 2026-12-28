@@ -2,7 +2,7 @@
   "name": "novel-studio",
   "displayName": "Novel Studio",
   "description": "Write novels in VS Code: multi-engine generation, series bible, scene contracts, continuity audit, and manuscript compile.",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "publisher": "kuuratsanik",
   "license": "MIT",
   "galleryBanner": {
@@ -310,6 +310,9 @@
       { "command": "novelStudio.runOrchestrator", "title": "Novel Studio: Run Orchestrator Pipeline" },
       { "command": "novelStudio.exportLora", "title": "Novel Studio: Export LoRA JSONL" },
       { "command": "novelStudio.audiobookBatch", "title": "Novel Studio: Audiobook Batch" },
+      { "command": "novelStudio.novelContinue", "title": "Novel Studio: @novel Continue" },
+      { "command": "novelStudio.novelAudit", "title": "Novel Studio: @novel Audit" },
+      { "command": "novelStudio.novelContract", "title": "Novel Studio: @novel Contract" },
       { "command": "novelStudio.runPrompt", "title": "Novel Studio: Run Prompt Library" },
       { "command": "novelStudio.seedWorkspace", "title": "Novel Studio: Seed Prompts + studio.json" },
       { "command": "novelStudio.polishSelection", "title": "Novel Studio: Polish Selection" },

@@ -22,7 +22,7 @@ import {
 } from "./services/orchestrator";
 import { NovelInlineCompletionProvider } from "./services/inlineCompletions";
 import { ChapterTimelineProvider, openChapterRel } from "./services/chapterTimeline";
-import { registerNovelChatParticipant } from "./services/novelChat";
+import { registerNovelChatParticipant, registerNovelPaletteCommands } from "./services/novelChat";
 
 function debounce<T extends (...args: unknown[]) => void>(fn: T, ms: number): T {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -225,15 +225,14 @@ export function activate(context: vscode.ExtensionContext) {
     timeline.refresh();
   })();
 
-  const chatReady = registerNovelChatParticipant(context, {
+  const chatDeps = {
     text,
     keys: keyManager,
     diagnostics,
     grammar: grammarDiagnostics,
-  });
-  if (!chatReady) {
-    // vscode.chat is unavailable on this host; slash commands stay on the palette.
-  }
+  };
+  registerNovelPaletteCommands(context, chatDeps);
+  registerNovelChatParticipant(context, chatDeps);
 }
 
 export function deactivate() {}
