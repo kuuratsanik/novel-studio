@@ -1,12 +1,7 @@
-import { listMarkdown, writeWorkspaceFile } from "./workspaceIo";
+import { listMarkdown, readWorkspaceFile, writeWorkspaceFile } from "./workspaceIo";
+import { VoiceModel } from "./voicePrompt";
 
-export interface VoiceModel {
-  name: string;
-  lines: number;
-  avgLen: number;
-  top: string[];
-  sample: string;
-}
+export type { VoiceModel } from "./voicePrompt";
 
 export async function buildVoiceModels(): Promise<VoiceModel[]> {
   const drafts = (await listMarkdown()).filter((f) => f.rel.startsWith("drafts/"));
@@ -36,3 +31,12 @@ export async function buildVoiceModels(): Promise<VoiceModel[]> {
   await writeWorkspaceFile("codex/voice-models.json", JSON.stringify(models, null, 2) + "\n");
   return models;
 }
+
+export async function loadVoiceModels(): Promise<VoiceModel[]> {
+  try {
+    return JSON.parse(await readWorkspaceFile("codex/voice-models.json")) as VoiceModel[];
+  } catch {
+    return [];
+  }
+}
+

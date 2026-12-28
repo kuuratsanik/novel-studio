@@ -1,6 +1,9 @@
 import * as path from "path";
 import * as vscode from "vscode";
 import { readWorkspaceFile, writeWorkspaceFile } from "./workspaceIo";
+import { shouldWriteSeedContract } from "./contractSeed";
+
+export { shouldWriteSeedContract };
 
 export interface SceneContract {
   goal: string;
@@ -40,9 +43,23 @@ export async function loadContract(draftRel: string): Promise<{ rel: string; con
   }
 }
 
+export async function saveContract(draftRel: string, contract: SceneContract): Promise<string> {
+  const dest = contractPath(draftRel);
+  contract.complete = !!(contract.goal && contract.conflict && contract.turn && contract.exit);
+  await writeWorkspaceFile(dest, JSON.stringify(contract, null, 2) + "\n");
+  return dest;
+}
+
 export async function seedContract(draftRel?: string): Promise<string> {
   const rel = draftRel || currentDraftRel() || "drafts/ch01.md";
   const dest = contractPath(rel);
+  let existing: string | undefined;
+  try {
+    existing = await readWorkspaceFile(dest);
+  } catch {
+    existing = undefined;
+  }
+  if (!shouldWriteSeedContract(existing)) return dest;
   const blank: SceneContract = {
     goal: "",
     conflict: "",

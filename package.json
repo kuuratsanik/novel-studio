@@ -2,7 +2,7 @@
   "name": "novel-studio",
   "displayName": "Novel Studio",
   "description": "Write novels in VS Code: multi-engine generation, series bible, scene contracts, continuity audit, and manuscript compile.",
-  "version": "1.0.0",
+  "version": "3.1.2",
   "publisher": "kuuratsanik",
   "license": "MIT",
   "galleryBanner": {
@@ -22,7 +22,7 @@
     "vscode": "^1.85.0"
   },
   "categories": ["Other", "Education"],
-  "activationEvents": ["onView:novelStudio.sidebar", "onLanguage:markdown"],
+  "activationEvents": ["onView:novelStudio.sidebar", "onView:novelStudio.timeline", "onLanguage:markdown", "onChatParticipant:novelStudio.novel"],
   "main": "./out/extension.js",
   "contributes": {
     "viewsContainers": {
@@ -40,16 +40,64 @@
           "type": "webview",
           "id": "novelStudio.sidebar",
           "name": "Studio Hub"
+        },
+        {
+          "id": "novelStudio.timeline",
+          "name": "Timeline"
         }
       ]
     },
+    "chatParticipants": [
+      {
+        "id": "novelStudio.novel",
+        "name": "novel",
+        "fullName": "Novel Studio",
+        "description": "Continue scenes, audit drafts, and inspect scene contracts. Local models only in unrestricted mode.",
+        "isSticky": true,
+        "commands": [
+          { "name": "continue", "description": "Continue the open scene" },
+          { "name": "audit", "description": "Audit all drafts" },
+          { "name": "contract", "description": "Show the open chapter contract" }
+        ]
+      }
+    ],
     "configuration": {
       "title": "Novel Studio",
       "properties": {
+        "novelStudio.fullyAutomatic": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run Novel Studio end-to-end without copy/paste or confirmation prompts."
+        },
         "novelStudio.offlineFirst": {
           "type": "boolean",
-          "default": false,
+          "default": true,
           "description": "Prefer Ollama or other local engines."
+        },
+        "novelStudio.autoBootstrap": {
+          "type": "boolean",
+          "default": true,
+          "description": "Create novel workspace files automatically when studio.json is missing."
+        },
+        "novelStudio.autoAuditOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run continuity audit automatically while editing markdown."
+        },
+        "novelStudio.autoApplyStatePatches": {
+          "type": "boolean",
+          "default": true,
+          "description": "Apply series state patches without prompting."
+        },
+        "novelStudio.autoApplyRewrites": {
+          "type": "boolean",
+          "default": true,
+          "description": "Apply diff rewrites without confirmation."
+        },
+        "novelStudio.autoRouteSidebarOutput": {
+          "type": "boolean",
+          "default": true,
+          "description": "Insert or save Studio Hub output to the correct file automatically."
         },
         "novelStudio.defaultProvider": {
           "type": "string",
@@ -70,6 +118,128 @@
           "type": "boolean",
           "default": false,
           "description": "Do not send series bible or RAG context to cloud providers."
+        },
+        "novelStudio.streamGeneration": {
+          "type": "boolean",
+          "default": true,
+          "description": "Stream local model tokens into the editor while generating."
+        },
+        "novelStudio.maxTokens": {
+          "type": "number",
+          "default": 1024,
+          "description": "Maximum tokens per generation request."
+        },
+        "novelStudio.embeddingRag": {
+          "type": "boolean",
+          "default": true,
+          "description": "Use Ollama embeddings (nomic-embed-text) for semantic RAG when indexed."
+        },
+        "novelStudio.embeddingModel": {
+          "type": "string",
+          "default": "nomic-embed-text",
+          "description": "Ollama embedding model for semantic retrieval."
+        },
+        "novelStudio.autoRebuildEmbeddings": {
+          "type": "boolean",
+          "default": true,
+          "description": "Rebuild embedding index automatically after saving codex/draft/research files."
+        },
+        "novelStudio.epubTheme": {
+          "type": "string",
+          "default": "serif",
+          "enum": ["serif", "sans", "dark"],
+          "description": "Typography theme for EPUB and HTML export."
+        },
+        "novelStudio.crossChapterAudit": {
+          "type": "boolean",
+          "default": true,
+          "description": "Cross-check earlier chapters and codex during continuity audit."
+        },
+        "novelStudio.contractGate": {
+          "type": "boolean",
+          "default": true,
+          "description": "Require a complete scene contract before story generation in Studio Hub."
+        },
+        "novelStudio.fastModel": {
+          "type": "string",
+          "default": "qwen2.5:7b-instruct",
+          "description": "Fast local model for audits, patches, and editor passes."
+        },
+        "novelStudio.writerModel": {
+          "type": "string",
+          "default": "qwen2.5:32b-instruct",
+          "description": "Writer local model for scene generation and continuation."
+        },
+        "novelStudio.autoOrchestrateOnOpen": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run startup orchestrator when a novel workspace opens."
+        },
+        "novelStudio.orchestrateOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run save orchestrator (graph, links, analytics) after markdown saves."
+        },
+        "novelStudio.unrestrictedOnly": {
+          "type": "boolean",
+          "default": false,
+          "description": "Block cloud providers; use only local Ollama/Kobold, Piper/espeak TTS, and offline tools."
+        },
+        "novelStudio.localTtsFirst": {
+          "type": "boolean",
+          "default": true,
+          "description": "Try Piper, espeak, or pico2wave before cloud narration."
+        },
+        "novelStudio.localTtsEngine": {
+          "type": "string",
+          "default": "auto",
+          "enum": ["auto", "piper", "espeak", "pico2wave"],
+          "description": "Preferred local TTS engine (auto tries all)."
+        },
+        "novelStudio.piperModel": {
+          "type": "string",
+          "default": "",
+          "description": "Path to Piper .onnx voice model (workspace-relative or absolute)."
+        },
+        "novelStudio.inlineCompletions": {
+          "type": "boolean",
+          "default": false,
+          "description": "Ghost-text inline completions from fast local model while typing markdown."
+        },
+        "novelStudio.languageToolUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:8081/v2/check",
+          "description": "LanguageTool HTTP API endpoint for optional grammar checks."
+        },
+        "novelStudio.deepModel": {
+          "type": "string",
+          "default": "qwen2.5:32b-instruct",
+          "description": "Deep-tier local model for chapter generation and multi-pass scene pipeline."
+        },
+        "novelStudio.deepPipeline": {
+          "type": "boolean",
+          "default": false,
+          "description": "Scene pipeline: writer → editor → continuity fix (multi-pass)."
+        },
+        "novelStudio.grammarDiagnostics": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show grammar/style issues in the Problems panel while editing and during Audit All."
+        },
+        "novelStudio.languageToolLint": {
+          "type": "boolean",
+          "default": false,
+          "description": "Include LanguageTool results in grammar lint and diagnostics when a local server is available."
+        },
+        "novelStudio.sessionAnalytics": {
+          "type": "boolean",
+          "default": true,
+          "description": "Track daily word counts and writing streak in Analytics."
+        },
+        "novelStudio.audiobookBatchAll": {
+          "type": "boolean",
+          "default": true,
+          "description": "Audiobook Batch narrates all draft chapters (not just selection)."
         }
       }
     },
@@ -85,6 +255,11 @@
         "key": "ctrl+alt+a",
         "mac": "cmd+alt+a",
         "when": "editorTextFocus"
+      },
+      {
+        "command": "novelStudio.auditAll",
+        "key": "ctrl+alt+shift+a",
+        "mac": "cmd+alt+shift+a"
       },
       {
         "command": "novelStudio.diffRewrite",
@@ -125,9 +300,19 @@
       { "command": "novelStudio.diffRewrite", "title": "Novel Studio: Diff Rewrite Selection" },
       { "command": "novelStudio.multiAgent", "title": "Novel Studio: Multi-Agent Pass" },
       { "command": "novelStudio.auditContinuity", "title": "Novel Studio: Audit Continuity" },
+      { "command": "novelStudio.auditAll", "title": "Novel Studio: Audit All Drafts" },
       { "command": "novelStudio.compileManuscript", "title": "Novel Studio: Compile Manuscript" },
+      { "command": "novelStudio.exportHtml", "title": "Novel Studio: Export HTML Manuscript" },
+      { "command": "novelStudio.exportPdf", "title": "Novel Studio: Export PDF Manuscript" },
+      { "command": "novelStudio.cancelGeneration", "title": "Novel Studio: Cancel Generation" },
+      { "command": "novelStudio.writeScene", "title": "Novel Studio: Write Scene Pipeline" },
+      { "command": "novelStudio.fixContinuity", "title": "Novel Studio: Fix Continuity Issue" },
+      { "command": "novelStudio.runOrchestrator", "title": "Novel Studio: Run Orchestrator Pipeline" },
       { "command": "novelStudio.exportLora", "title": "Novel Studio: Export LoRA JSONL" },
       { "command": "novelStudio.audiobookBatch", "title": "Novel Studio: Audiobook Batch" },
+      { "command": "novelStudio.novelContinue", "title": "Novel Studio: @novel Continue" },
+      { "command": "novelStudio.novelAudit", "title": "Novel Studio: @novel Audit" },
+      { "command": "novelStudio.novelContract", "title": "Novel Studio: @novel Contract" },
       { "command": "novelStudio.runPrompt", "title": "Novel Studio: Run Prompt Library" },
       { "command": "novelStudio.seedWorkspace", "title": "Novel Studio: Seed Prompts + studio.json" },
       { "command": "novelStudio.polishSelection", "title": "Novel Studio: Polish Selection" },
@@ -149,18 +334,36 @@
       { "command": "novelStudio.importDocx", "title": "Novel Studio: Import Word Document" },
       { "command": "novelStudio.archiveProject", "title": "Novel Studio: Archive Project" },
       { "command": "novelStudio.applyStatePatch", "title": "Novel Studio: Propose State Patches" },
-      { "command": "novelStudio.runUnitTests", "title": "Novel Studio: Run Unit Tests" }
+      { "command": "novelStudio.runUnitTests", "title": "Novel Studio: Run Unit Tests" },
+      { "command": "novelStudio.pickModel", "title": "Novel Studio: Pick Local Model" },
+      { "command": "novelStudio.brokenLinks", "title": "Novel Studio: Check Broken Wiki Links" },
+      { "command": "novelStudio.wikiIndex", "title": "Novel Studio: Build Wiki Index" },
+      { "command": "novelStudio.rebuildEmbeddings", "title": "Novel Studio: Rebuild Embedding Index" },
+      { "command": "novelStudio.exportEpub", "title": "Novel Studio: Export EPUB" },
+      { "command": "novelStudio.compareSnapshot", "title": "Novel Studio: Compare Snapshot to Trunk" },
+      { "command": "novelStudio.applyUnrestrictedPreset", "title": "Novel Studio: Apply Unrestricted-Only Preset" },
+      { "command": "novelStudio.grammarLint", "title": "Novel Studio: Grammar & Style Lint" },
+      { "command": "novelStudio.exportTypst", "title": "Novel Studio: Export Typst Manuscript" },
+      { "command": "novelStudio.chapterTimeline", "title": "Novel Studio: Chapter Timeline" },
+      { "command": "novelStudio.refreshTimeline", "title": "Novel Studio: Refresh Timeline" },
+      { "command": "novelStudio.openTimelineChapter", "title": "Novel Studio: Open Timeline Chapter" },
+      { "command": "novelStudio.applyMaximumLimitsPreset", "title": "Novel Studio: Apply 2026–2027 Maximum Limits Preset" },
+      { "command": "novelStudio.graphExplorer", "title": "Novel Studio: Manuscript Graph Explorer" }
     ]
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
+    "test": "npm run compile && node out/test/pure.js",
+    "test:integration": "npm run compile && node out/test/integration/run.js",
+    "orchestrate:ci": "node scripts/orchestrate-ci.mjs",
     "package": "npx @vscode/vsce package --allow-missing-repository"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",
     "@types/vscode": "^1.85.0",
+    "@vscode/test-electron": "^2.4.1",
     "typescript": "^5.5.0"
   }
 }

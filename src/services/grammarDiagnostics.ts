@@ -1,0 +1,71 @@
+import * as vscode from "vscode";
+import { lintWorkspaceGrammar, GrammarFlag } from "./grammarLint";
+import { listMarkdown, uriFor } from "./workspaceIo";
+
+export class GrammarDiagnostics {
+  private readonly collection = vscode.languages.createDiagnosticCollection("novelStudioGrammar");
+
+  public get disposable(): vscode.Disposable {
+    return this.collection;
+  }
+
+  public async runOnEditor(editor?: vscode.TextEditor): Promise<number> {
+    const cfg = vscode.workspace.getConfiguration("novelStudio");
+    if (!cfg.get<boolean>("grammarDiagnostics")) return 0;
+
+    const ed = editor || vscode.window.activeTextEditor;
+    if (!ed || ed.document.languageId !== "markdown") return 0;
+
+    const rel = vscode.workspace.asRelativePath(ed.document.uri);
+    return this.publishForRel(rel, ed.document);
+  }
+
+  public async runOnAllDrafts(): Promise<number> {
+    const cfg = vscode.workspace.getConfiguration("novelStudio");
+    if (!cfg.get<boolean>("grammarDiagnostics")) {
+      this.collection.clear();
+      return 0;
+    }
+
+    const drafts = (await listMarkdown()).filter(
+      (f) => f.rel.startsWith("drafts/") && !f.rel.includes("/contracts/"),
+    );
+    const flags = await lintWorkspaceGrammar();
+    let total = 0;
+    for (const d of drafts) {
+      const doc = await vscode.workspace.openTextDocument(uriFor(d.rel));
+      const fileFlags = flags.filter((f) => f.file === d.rel);
+      const diags = fileFlags.map((f) => this.toDiagnostic(doc, f));
+      this.collection.set(doc.uri, diags);
+      total += diags.length;
+    }
+    return total;
+  }
+
+  public async runWorkspace(): Promise<GrammarFlag[]> {
+    if (!vscode.workspace.getConfiguration("novelStudio").get<boolean>("grammarDiagnostics")) {
+      return [];
+    }
+    return lintWorkspaceGrammar();
+  }
+
+  private async publishForRel(rel: string, doc: vscode.TextDocument): Promise<number> {
+    const flags = (await lintWorkspaceGrammar()).filter((f) => f.file === rel);
+    const diags: vscode.Diagnostic[] = flags.map((f) => this.toDiagnostic(doc, f));
+    this.collection.set(doc.uri, diags);
+    return diags.length;
+  }
+
+  private toDiagnostic(doc: vscode.TextDocument, f: GrammarFlag): vscode.Diagnostic {
+    const line = Math.max(0, Math.min(doc.lineCount - 1, f.line - 1));
+    const range = new vscode.Range(line, 0, line, doc.lineAt(line).text.length);
+    const isLt = f.message.startsWith("LanguageTool:");
+    const d = new vscode.Diagnostic(
+      range,
+      f.message,
+      isLt ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Information,
+    );
+    d.source = isLt ? "LanguageTool" : "Novel Studio Grammar";
+    return d;
+  }
+}

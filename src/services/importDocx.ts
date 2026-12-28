@@ -1,16 +1,25 @@
 import * as vscode from "vscode";
 import { inflateRawSync } from "zlib";
 import { writeWorkspaceFile } from "./workspaceIo";
+import { seedContract } from "./contracts";
+import { chapterDraftMarkdown, chapterFileName, splitDocxByHeadings } from "./docxHeadings";
 
 export async function importDocx(): Promise<string> {
   const picked = await vscode.window.showOpenDialog({ canSelectMany: false, filters: { Word: ["docx"] } });
   if (!picked?.[0]) return "";
   const bytes = Buffer.from(await vscode.workspace.fs.readFile(picked[0]));
   const xml = extractDocumentXml(bytes);
-  const text = xml.replace(/<w:p[^>]*>/g, "\n\n").replace(/<[^>]+>/g, "").replace(/\n{3,}/g, "\n\n").trim();
-  const rel = "drafts/import-01.md";
-  await writeWorkspaceFile(rel, `# Imported\n\n${text}\n`);
-  return `Imported ${rel}`;
+  const chapters = splitDocxByHeadings(xml);
+  if (!chapters.length) throw new Error("No readable paragraphs in document.xml.");
+
+  const written: string[] = [];
+  for (let i = 0; i < chapters.length; i++) {
+    const rel = `drafts/${chapterFileName(i + 1)}`;
+    await writeWorkspaceFile(rel, chapterDraftMarkdown(i + 1, chapters[i].title, chapters[i].body));
+    await seedContract(rel);
+    written.push(rel);
+  }
+  return `Imported ${written.length} chapter(s): ${written.join(", ")}`;
 }
 
 function extractDocumentXml(buf: Buffer): string {
